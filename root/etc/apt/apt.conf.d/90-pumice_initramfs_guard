@@ -1,0 +1,3 @@
+// prevents unbootable systems if a package pulls in initramfs-tools (amd drivers do this for example)
+//
+DPkg::Post-Invoke { "if [ -x /usr/local/sbin/pumice_initramfs_guard ]; then /usr/local/sbin/pumice_initramfs_guard || true; fi"; };

@@ -1,0 +1,14 @@
+[Unit]
+Description=set vm.min_free_kbytes to 1% of ram (64-256MB)
+DefaultDependencies=no
+After=systemd-sysctl.service
+Before=sysinit.target
+ConditionPathExists=/usr/local/sbin/pumice_min_free
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pumice_min_free
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target

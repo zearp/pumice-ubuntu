@@ -1,0 +1,31 @@
+#!/bin/bash
+#
+# apt hook, called from /etc/apt/apt.conf.d/90-pumice_initramfs_guard
+# prevents an unbootable systems caused by initramfs-tools that some packages pull in
+#
+set -u
+
+# nothing to do unless both are around
+command -v dracut >/dev/null 2>&1 || exit 0
+command -v lsinitrd >/dev/null 2>&1 || exit 0
+dpkg-query -W -f='${Status}' initramfs-tools-core 2>/dev/null | grep -q 'ok installed' || exit 0
+
+for img in /boot/initrd.img-*; do
+    [ -f "${img}" ] || continue
+    kver=${img#/boot/initrd.img-}
+    [ -d "/lib/modules/${kver}" ] || continue
+    # conf/initramfs.conf only exists in images made by initramfs-tools, if lsinitrd
+    # can't read the image leave it alone instead of guessing
+    lsinitrd "${img}" 2>/dev/null | grep -qE '(^|[[:space:]/])conf/initramfs\.conf$' || continue
+
+    echo "pumice: ${img} was built by initramfs-tools, rebuilding it with dracut" >&2
+    logger -t pumice_initramfs_guard "rebuilding ${img} with dracut (made by initramfs-tools)" || true
+    if dracut -f "${img}" "${kver}"; then
+        logger -t pumice_initramfs_guard "rebuilt ${img}" || true
+    else
+        echo "pumice: dracut FAILED for ${kver}, do not reboot before fixing this (sudo dracut -f --regenerate-all)" >&2
+        logger -t pumice_initramfs_guard "dracut failed for ${kver}" || true
+    fi
+done
+
+exit 0

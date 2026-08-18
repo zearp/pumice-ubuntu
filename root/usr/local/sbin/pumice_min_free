@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# prevents system "freezes" by setting vm.min_free_kbytes to 1% of ram
+#
+set -eu
+
+ram_kb=$(awk '$1 == "MemTotal:" {print $2}' /proc/meminfo)
+[ -n "${ram_kb}" ] || exit 0
+
+want=$((ram_kb / 100))
+[ "${want}" -ge 65536 ] || want=65536
+[ "${want}" -le 262144 ] || want=262144
+
+# never lower a value that is already higher (set by the kernel or by hand)
+have=$(cat /proc/sys/vm/min_free_kbytes)
+[ "${have}" -lt "${want}" ] || exit 0
+
+echo "${want}" > /proc/sys/vm/min_free_kbytes
